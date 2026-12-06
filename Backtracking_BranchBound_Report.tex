@@ -1,0 +1,555 @@
+%======================================================================
+%  UPES  |  School of Computer Science  |  Mid-Sem Assignment Report
+%  Template for Applied Machine Learning (CSAI2017P) and
+%  Design and Analysis of Algorithms (CSEG3053)
+%
+%  HOW TO USE
+%  1. Overleaf -> New Project -> Upload Project -> choose this .zip.
+%     (Or: New Project -> Blank, paste this file, and upload references.bib.)
+%  2. Fill in the details in the "YOUR DETAILS" block below.
+%  3. Replace every section's placeholder text with your own writing.
+%  4. The blue "Guidance" boxes tell you what each section needs.
+%     When you are finished, change \showguidancetrue to
+%     \showguidancefalse and they will disappear from the PDF.
+%======================================================================
+\documentclass[11pt,a4paper]{article}
+
+%---------------- Packages ----------------
+\usepackage[margin=2.3cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\usepackage{listings}
+\usepackage[most]{tcolorbox}
+\usepackage{qrcode}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{upesnavy}{HTML}{1F3864}
+\definecolor{guide}{HTML}{EAF1FB}
+\definecolor{codebg}{HTML}{F7F7F7}
+
+%================ YOUR DETAILS (edit these) ================
+\newcommand{\studentname}{Siddharth}
+\newcommand{\sapid}{590027246}
+\newcommand{\batch}{B18}                          % B15, B16, B17, B18, B21 or B22
+\newcommand{\course}{Design and Analysis of Algorithms (CSEG3053)}
+% \newcommand{\course}{Applied Machine Learning (CSAI2017P)}
+\newcommand{\topic}{Backtracking and Branch \& Bound: State-Space Trees and Bounding Function}
+\newcommand{\animationlink}{https://github.com/koushiksiddharth}
+\newcommand{\submissiondate}{October 2026}
+%============================================================
+
+\newif\ifshowguidance
+\showguidancefalse  % change to \showguidancefalse before final submission
+
+\newtcolorbox{guidancebox}{colback=guide,colframe=upesnavy!60,
+  fonttitle=\bfseries\small,title=Guidance (delete or hide before submitting),
+  fontupper=\small,boxrule=0.5pt,arc=2pt}
+% Shows your screenshot if the file exists, otherwise a grey placeholder box,
+% so the template compiles even before you add images.
+\newcommand{\frameimg}[1]{\IfFileExists{#1}{\includegraphics[width=\linewidth]{#1}}%
+  {\fbox{\parbox[c][0.7\linewidth][c]{0.92\linewidth}{\centering\small\color{gray}add\\\texttt{#1}}}}}
+\newcommand{\guidance}[1]{\ifshowguidance\begin{guidancebox}#1\end{guidancebox}\fi}
+
+\newtcolorbox{keyidea}{colback=upesnavy!4,colframe=upesnavy,
+  fonttitle=\bfseries,title=Key Idea,boxrule=0.6pt,arc=2pt}
+
+\lstset{language=C,basicstyle=\ttfamily\small,backgroundcolor=\color{codebg},
+  frame=single,rulecolor=\color{gray!40},breaklines=true,
+  numbers=left,numberstyle=\tiny\color{gray},keywordstyle=\color{upesnavy}\bfseries,
+  commentstyle=\color{gray}\itshape,showstringspaces=false}
+
+\pagestyle{fancy}\fancyhf{}
+\lhead{\small\textcolor{upesnavy}{\topic}}
+\rhead{\small\studentname\ (\sapid)}
+\cfoot{\small\thepage}
+\setlength{\headheight}{14pt}
+
+\begin{document}
+
+%======================== TITLE PAGE ========================
+\begin{titlepage}
+\centering
+{\large\textsc{UPES, Dehradun}\par}
+{\normalsize School of Computer Science $\cdot$ Artificial Intelligence Cluster\par}
+\vspace{2.2cm}
+{\color{upesnavy}\rule{\linewidth}{1.2pt}\par}
+\vspace{0.6cm}
+{\Huge\bfseries\color{upesnavy}\topic\par}
+\vspace{0.4cm}
+{\Large Mid-Semester Assignment Report\par}
+\vspace{0.6cm}
+{\color{upesnavy}\rule{\linewidth}{1.2pt}\par}
+\vspace{2cm}
+\begin{tabular}{rl}
+\textbf{Course:}          & \course \\[3pt]
+\textbf{Student:}         & \studentname \\[3pt]
+\textbf{SAP ID:}          & \sapid \\[3pt]
+\textbf{Batch:}           & \batch \\[3pt]
+\textbf{Semester:}        & III (Aug--Dec 2026) \\[3pt]
+\textbf{Submitted to:}    & Kunwar Siddharth, Assistant Professor \\[3pt]
+\textbf{Date:}            & \submissiondate \\
+\end{tabular}
+\vfill
+\begin{tabular}{c}
+\qrcode[height=2.4cm]{\animationlink}\\[4pt]
+\small Scan to open the animation / code
+\end{tabular}
+\end{titlepage}
+
+%======================== ABSTRACT ========================
+\begin{abstract}
+Many problems ask us to choose the best combination out of an exponentially large number of
+possibilities. Backtracking and Branch~\&~Bound search these possibilities systematically by
+walking a \emph{state-space tree}, where every node is a partial solution. Backtracking
+abandons a node as soon as a constraint is broken, while Branch~\&~Bound also uses a
+\emph{bounding function}, an optimistic estimate of the best value still reachable, to discard
+nodes that cannot beat the best solution found so far. This report explains both methods,
+defines the tree, the feasibility test and the bound, and traces them by hand on a 0/1
+knapsack instance, where the optimum 65 is found after generating 9 of the 31 possible nodes.
+A C program counts nodes for the full tree, backtracking and Branch~\&~Bound, and also solves
+$N$-Queens. A short Python animation shows the trees being built and pruned.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%======================== 1 INTRODUCTION ========================
+\section{Introduction}
+Some problems have no formula; the only way to solve them is to try choices and check the result.
+Examples are placing $n$ queens on a chessboard so that none attack each other, filling a Sudoku grid, or
+choosing which items to pack in a bag. The number of complete choices grows exponentially,
+for instance $2^n$ subsets of $n$ items, so trying all of them quickly becomes impossible
+\cite{levitin2012,horowitz2008}.
+
+Backtracking and Branch~\&~Bound reduce this work by building a solution one decision at a time and by
+stopping early on a partial solution that has no future. Backtracking is the older idea
+\cite{golomb1965}; Branch~\&~Bound adds an estimate of what a partial solution can still achieve and was
+first used for discrete optimisation by Land and Doig \cite{land1960}.
+
+\textbf{Real-life example.} You may carry at most 10\,kg and must pick from four items that weigh 4, 7, 5 and 3\,kg
+and are worth 40, 42, 25 and 12. There are $2^4=16$ possible bags. If you have already picked the
+4\,kg and 7\,kg items (11\,kg), there is no point deciding about the others, because that bag is already too heavy.
+That early rejection is backtracking; ignoring bags that cannot be worth more than the best bag you already hold is Branch~\&~Bound.
+This topic belongs to the design-techniques unit of the course and is used again in graph and scheduling problems.
+
+%======================== 2 INTUITION ========================
+\section{Intuition and Core Idea}
+Imagine making the choices one at a time, like walking through a maze with a fork at every step.
+Each fork has a few options, and every walk from the entrance to a dead end or an exit is one candidate answer.
+The map of all possible walks is the \textbf{state-space tree} (Figure~\ref{fig:sst}): the root is
+``nothing decided yet'', every level decides one more choice, and a leaf is a complete answer.
+
+\begin{itemize}
+\item \textbf{Backtracking} walks the tree depth first. When a partial answer breaks a rule, it stops, steps back to the last fork and tries
+the next option. Everything below the bad node is never visited.
+\item \textbf{Branch~\&~Bound} (for optimisation) does the same but also asks at each node:
+``even in the best case, how good can an answer below this node be?'' This estimate is the \textbf{bounding function}.
+If it is no better than the best answer already found, the node is cut off, even though it breaks no rule.
+\end{itemize}
+
+\begin{keyidea}
+A state-space tree lists every partial choice as a node. Backtracking prunes a node when it is infeasible,
+and Branch~\&~Bound also prunes it when its bounding function shows it cannot beat the best solution so far.
+Pruning one node removes its entire subtree from the search.
+\end{keyidea}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  nd/.style={circle,draw=upesnavy,thick,fill=white,minimum size=7mm,inner sep=0pt},
+  lf/.style={circle,draw=orange,thick,fill=white,minimum size=7mm,inner sep=0pt},
+  cutn/.style={circle,draw=red!70!black,thick,fill=red!10,minimum size=7mm,inner sep=0pt},
+  fd/.style={circle,draw=gray!60,dashed,fill=gray!10,minimum size=7mm,inner sep=0pt},
+  en/.style={thick,black!60}, ed/.style={dashed,gray!60}]
+\foreach \L in {0,1,2,3}{
+  \pgfmathtruncatemacro{\cnt}{2^\L-1}
+  \foreach \i in {0,...,\cnt}{
+    \pgfmathsetmacro{\x}{9*(\i+0.5)/(2^\L)-4.5}
+    \pgfmathsetmacro{\y}{-1.6*\L}
+    \ifnum\L=3
+      \ifnum\i<2 \def\sty{fd}\else\def\sty{lf}\fi
+    \else
+      \ifnum\L=2 \ifnum\i=0 \def\sty{cutn}\else\def\sty{nd}\fi \else \def\sty{nd}\fi
+    \fi
+    \node[\sty] (n\L-\i) at (\x,\y) {};
+  }
+}
+\foreach \L in {1,2,3}{
+  \pgfmathtruncatemacro{\cnt}{2^\L-1}
+  \foreach \i in {0,...,\cnt}{
+    \pgfmathtruncatemacro{\pp}{floor(\i/2)}
+    \pgfmathtruncatemacro{\pl}{\L-1}
+    \pgfmathtruncatemacro{\odd}{mod(\i,2)}
+    \ifnum\L=3 \ifnum\i<2 \def\estyle{ed}\else\def\estyle{en}\fi
+    \else \def\estyle{en}\fi
+    \draw[\estyle] (n\pl-\pp) -- (n\L-\i);
+  }
+}
+\node[font=\small\color{green!40!black}] at (-1.75,-0.6) {take};
+\node[font=\small\color{gray}] at (1.75,-0.6) {skip};
+\node[gray,anchor=east] at (-5.0,0) {start};
+\node[gray,anchor=east] at (-5.0,-1.6) {item 1};
+\node[gray,anchor=east] at (-5.0,-3.2) {item 2};
+\node[gray,anchor=east] at (-5.0,-4.8) {item 3};
+\node[red!70!black,font=\small,align=center] at (-3.4,-5.75) {constraint broken:\\whole subtree skipped};
+\node[orange!80!black,font=\small,align=center] at (3.2,-5.75) {leaf = one complete\\candidate subset};
+\end{tikzpicture}
+\caption{State-space tree for three yes/no decisions. The red node breaks a rule, so the two dashed
+nodes below it are never visited.}
+\label{fig:sst}
+\end{figure}
+
+%======================== 3 MATHEMATICS ========================
+\section{Mathematical Formulation}
+\textbf{Search space.} A solution is a vector $x=(x_1,\dots,x_n)$ with each $x_i$ taken from a finite set $X_i$.
+The \emph{explicit constraints} say $x_i\in X_i$; the \emph{implicit constraints} are the rules that relate the
+$x_i$ to each other. The state-space tree has the empty vector at the root, and a node at level $k$ is a partial
+solution $(x_1,\dots,x_k)$ whose children extend it by one choice $x_{k+1}\in X_{k+1}$. For $n$ yes/no
+decisions the tree is binary and satisfies
+\begin{equation}
+\#\text{nodes}=\sum_{k=0}^{n}2^k=2^{n+1}-1,\qquad
+\#\text{nodes in the subtree of a level-}k\text{ node}=2^{\,n-k+1}-1 .
+\label{eq:size}
+\end{equation}
+The second formula shows why pruning early pays off: cutting a node at a shallow level removes a large subtree.
+
+\textbf{0/1 knapsack.} There are $n$ items with weights $w_i$ and values $v_i$ and a capacity $W$.
+Let $x_i\in\{0,1\}$ say whether item $i$ is taken. We want
+\begin{equation}
+\max \sum_{i=1}^{n} v_i x_i \quad\text{subject to}\quad \sum_{i=1}^{n} w_i x_i \le W .
+\label{eq:knap}
+\end{equation}
+For a node at level $k$ let $w=\sum_{i\le k} w_i x_i$ and $v=\sum_{i\le k} v_i x_i$ be its weight and value so far.
+
+\textbf{Feasibility test (backtracking).} A node is \emph{promising} if some completion can still satisfy the constraints.
+Weights are non-negative, so $w$ can only grow, and the node is hopeless exactly when
+\begin{equation}
+w > W \quad\Longrightarrow\quad \text{prune the node and its whole subtree.}
+\label{eq:feas}
+\end{equation}
+
+\textbf{Bounding function (Branch~\&~Bound).} Sort the items so that $v_1/w_1\ge v_2/w_2\ge\dots\ge v_n/w_n$.
+For a node at level $k$, add the remaining items greedily in this order; let $j$ be the first item that no longer fits,
+and take only the fraction of it that fills the remaining capacity:
+\begin{equation}
+ub \;=\; v+\sum_{i=k+1}^{j-1} v_i+\Bigl(W-w-\sum_{i=k+1}^{j-1} w_i\Bigr)\frac{v_j}{w_j}.
+\label{eq:ub}
+\end{equation}
+If every remaining item fits, then $ub=v+\sum_{i>k}v_i$. Allowing a fraction of an item can only help, and the
+greedy order is optimal for the fractional problem~\cite{cormen2022}, so
+\begin{equation}
+ub(\text{node}) \;\ge\; \max\{\text{value of any feasible completion of the node}\}.
+\label{eq:valid}
+\end{equation}
+\textbf{Pruning rule.} Let \emph{best} be the largest value of a feasible solution found so far. Then
+\begin{equation}
+ub \le best \quad\Longrightarrow\quad \text{prune the node and its whole subtree.}
+\label{eq:prune}
+\end{equation}
+This is safe by Equation~\eqref{eq:valid}: nothing below the node can exceed $ub$, hence nothing below it can beat \emph{best}.
+
+%======================== 4 ALGORITHM ========================
+\section{Algorithm / Procedure}
+Backtracking is a depth-first search that applies Equation~\eqref{eq:feas} (Algorithm~\ref{alg:bt}).
+Branch~\&~Bound keeps a list of \emph{live} nodes, always expands the one with the largest bound
+(best-first) and applies Equation~\eqref{eq:prune} (Algorithm~\ref{alg:bb}).
+
+\begin{algorithm}[h]
+\caption{Backtrack$(k,w,v)$ for 0/1 knapsack}
+\label{alg:bt}
+\KwIn{level $k$ (items $1..k$ decided), weight $w$, value $v$; globals $W$, $w_i$, $v_i$, $best$}
+\KwOut{$best$, the largest feasible value (after the call from the root, Backtrack$(0,0,0)$)}
+\lIf{$w > W$}{\Return \tcp*[f]{infeasible: prune}}
+\lIf{$v > best$}{$best \leftarrow v$}
+\lIf{$k = n$}{\Return}
+Backtrack$(k+1,\ w+w_{k+1},\ v+v_{k+1})$ \tcp*[r]{take item $k+1$}
+Backtrack$(k+1,\ w,\ v)$ \tcp*[r]{skip item $k+1$}
+\end{algorithm}
+
+\begin{algorithm}[h]
+\caption{BranchAndBound for 0/1 knapsack}
+\label{alg:bb}
+\KwIn{items sorted by $v_i/w_i$ (largest first); capacity $W$}
+\KwOut{$best$, the maximum total value}
+$best \leftarrow 0$; \ live $\leftarrow \{\text{root}\}$ with $ub(\text{root})$ from Equation~\eqref{eq:ub}\;
+\While{live is not empty}{
+  remove the node $u$ with the largest $ub$ from live\;
+  \lIf{$ub(u)\le best$}{\textbf{continue} \tcp*[f]{pruned by bound}}
+  \ForEach{child $c$ of $u$ (take item, skip item)}{
+    \lIf{$w(c) > W$}{discard $c$ \tcp*[f]{infeasible}}
+    \Else{
+      $best \leftarrow \max(best,\ v(c))$\;
+      compute $ub(c)$ by Equation~\eqref{eq:ub}\;
+      \lIf{$ub(c) > best$ \textbf{and} $c$ is not a leaf}{insert $c$ into live}
+    }
+  }
+}
+\Return $best$\;
+\end{algorithm}
+
+Core of the C implementation (the full program is in \texttt{bb.c}):
+\begin{lstlisting}
+/* bounding function: greedy fill, first item that does not fit is taken in part */
+static double bound(int level, int w, int v) {
+    double ub = v;
+    int cap = W - w;
+    for (int i = level; i < n; i++) {
+        if (it[i].w <= cap) { cap -= it[i].w; ub += it[i].v; }
+        else { ub += (double)it[i].v * cap / it[i].w; break; }
+    }
+    return ub;
+}
+
+/* backtracking: reject a node as soon as the weight exceeds W */
+static void bt(int level, int w, int v) {
+    if (w > W) return;                          /* infeasible */
+    if (v > best) best = v;
+    if (level == n) return;
+    bt(level + 1, w + it[level].w, v + it[level].v);   /* take */
+    bt(level + 1, w, v);                               /* skip */
+}
+\end{lstlisting}
+
+%======================== 5 WORKED EXAMPLE ========================
+\section{Worked Example (Step by Step)}
+\textbf{Instance} (the classic example in~\cite{levitin2012}): capacity $W=10$ and four items, already sorted by value per weight.
+
+\begin{center}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+\textbf{Item} & \textbf{Weight} $w_i$ & \textbf{Value} $v_i$ & \textbf{Ratio} $v_i/w_i$ \\
+\midrule
+1 & 4 & 40 & 10 \\
+2 & 7 & 42 & 6 \\
+3 & 5 & 25 & 5 \\
+4 & 3 & 12 & 4 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The complete state-space tree has $2^{4+1}-1=31$ nodes by Equation~\eqref{eq:size}.
+
+\medskip
+\noindent\textbf{Step 1: bound at the root.} Nothing is chosen, so $v=0$ and the free capacity is 10.
+Item 1 fits (weight 4, value 40) and leaves capacity 6; item 2 does not fit whole, so we take $6/7$ of it.
+By Equation~\eqref{eq:ub}:
+\[
+ub(\text{root}) = 0 + 40 + \tfrac{6}{7}\cdot 42 = 40+36 = 76 .
+\]
+
+\noindent\textbf{Step 2: expand best-first.} Node \#1 (take item 1) has $ub=76$ and node \#2 (skip item 1) has
+$ub=0+42+\tfrac35\cdot25=57$. Node \#1 has the larger bound, so it is expanded next.
+
+\noindent\textbf{Step 3: first rejection.} Taking item 2 as well gives $w=4+7=11>10$, so node \#3 is infeasible (Equation~\eqref{eq:feas}).
+Skipping item 2 gives node \#4 with $w=4$, $v=40$ and $ub=40+25+\tfrac13\cdot12=69$.
+
+\noindent\textbf{Step 4: first solution.} Expanding node \#4, taking item 3 gives node \#5 with $w=9$, $v=65$, so $best=65$.
+Skipping item 3 gives node \#6 with $ub=40+12=52\le 65$, so it is pruned by the bound.
+
+\noindent\textbf{Step 5: finish.} Node \#5 has children \#7 (take item 4, $w=12>10$, infeasible) and \#8 (skip item 4, $w=9$, $v=65$, a leaf).
+The only live node left is \#2 with $ub=57\le 65$, so it is pruned and the search stops.
+
+Table~\ref{tab:trace} lists every node in the order it was generated and Figure~\ref{fig:bbtree} draws the resulting tree.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}clcccp{5.2cm}@{}}
+\toprule
+\textbf{Node} & \textbf{Decision} & $w$ & $v$ & $ub$ & \textbf{What happened} \\
+\midrule
+\#0 & root              & 0  & 0  & 76 & expanded first \\
+\#1 & take item 1       & 4  & 40 & 76 & largest bound, expanded \\
+\#2 & skip item 1       & 0  & 0  & 57 & kept live, popped last \\
+\#3 & take item 2       & 11 & 82 & -- & infeasible ($11>10$) \\
+\#4 & skip item 2       & 4  & 40 & 69 & expanded \\
+\#5 & take item 3       & 9  & 65 & 69 & feasible, new best $=65$ \\
+\#6 & skip item 3       & 4  & 40 & 52 & pruned ($52\le 65$) \\
+\#7 & take item 4       & 12 & 77 & -- & infeasible ($12>10$) \\
+\#8 & skip item 4       & 9  & 65 & 65 & leaf, solution value 65 \\
+\midrule
+\#2 & (popped again)    & 0  & 0  & 57 & pruned ($57\le 65$), search ends \\
+\bottomrule
+\end{tabular}
+\caption{Step-by-step trace of Branch~\&~Bound on the knapsack example.}
+\label{tab:trace}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  ok/.style={draw=green!50!black,thick,rounded corners=2pt,fill=white,align=center,font=\scriptsize,inner sep=2pt,minimum width=1.9cm},
+  bad/.style={draw=red!70!black,thick,rounded corners=2pt,fill=red!10,align=center,font=\scriptsize,inner sep=2pt,minimum width=1.9cm},
+  cut/.style={draw=gray,thick,rounded corners=2pt,fill=gray!20,align=center,font=\scriptsize,inner sep=2pt,minimum width=1.9cm},
+  best/.style={draw=orange!80!black,very thick,rounded corners=2pt,fill=yellow!25,align=center,font=\scriptsize,inner sep=2pt,minimum width=1.9cm},
+  lab/.style={font=\tiny,gray,midway,fill=white,inner sep=1pt}]
+\node[ok]   (r)  at (0,0)       {\textbf{\#0}\\ $w{=}0,\ v{=}0$\\ $ub{=}76$};
+\node[best] (n1) at (-3.2,-2.0) {\textbf{\#1}\\ $w{=}4,\ v{=}40$\\ $ub{=}76$};
+\node[cut]  (n2) at (3.6,-2.0)  {\textbf{\#2}\\ $w{=}0,\ v{=}0$\\ $ub{=}57$};
+\node[bad]  (n3) at (-5.2,-4.0) {\textbf{\#3}\\ $w{=}11,\ v{=}82$\\ infeasible};
+\node[ok]   (n4) at (-1.6,-4.0) {\textbf{\#4}\\ $w{=}4,\ v{=}40$\\ $ub{=}69$};
+\node[best] (n5) at (-2.9,-6.0) {\textbf{\#5}\\ $w{=}9,\ v{=}65$\\ $ub{=}69$};
+\node[cut]  (n6) at (0.1,-6.0)  {\textbf{\#6}\\ $w{=}4,\ v{=}40$\\ $ub{=}52$};
+\node[bad]  (n7) at (-4.3,-8.0) {\textbf{\#7}\\ $w{=}12,\ v{=}77$\\ infeasible};
+\node[best] (n8) at (-1.5,-8.0) {\textbf{\#8}\\ $w{=}9,\ v{=}65$\\ leaf, $ub{=}65$};
+\draw (r)  -- (n1) node[lab] {take 1};
+\draw (r)  -- (n2) node[lab] {skip 1};
+\draw (n1) -- (n3) node[lab] {take 2};
+\draw (n1) -- (n4) node[lab] {skip 2};
+\draw (n4) -- (n5) node[lab] {take 3};
+\draw (n4) -- (n6) node[lab] {skip 3};
+\draw (n5) -- (n7) node[lab] {take 4};
+\draw (n5) -- (n8) node[lab] {skip 4};
+\node[gray,font=\scriptsize,align=center] at (3.6,-3.1) {popped last:\\ $57\le 65$, cut};
+\node[gray,font=\scriptsize,align=center] at (0.1,-7.0) {cut:\\ $52\le 65$};
+\end{tikzpicture}
+\caption{Branch~\&~Bound tree for the example: green nodes were expanded, red nodes are infeasible,
+grey nodes were cut by the bound and orange nodes held the best value at the time they were generated (final answer 65). Only 9 of the 31 possible nodes appear.}
+\label{fig:bbtree}
+\end{figure}
+
+\noindent\textbf{Comparison with plain backtracking.} Backtracking on the same instance rejects only the three
+infeasible nodes (weights 11, 12 and 12) and still generates 23 of the 31 nodes, because it has no way to know that the remaining
+branches cannot beat 65.
+
+\textbf{Final result:} the optimum value is $65$, obtained by taking items 1 and 3 (total weight $4+5=9\le10$).
+Branch~\&~Bound generated $9$ nodes, backtracking $23$, and the complete tree has $31$.
+
+%======================== 6 ANIMATION ========================
+\section{Animation / Software Demonstration}
+Two demonstrations were made: a C program that counts the nodes visited by each method, and an animated
+video that shows the trees being built and pruned.
+
+\subsection*{(a) C program}
+\textbf{Tool used:} A C program (\texttt{bb.c}, compiled with \texttt{gcc}, standard library only~\cite{kr1988}).\\
+\textbf{Link:} \url{\animationlink}\\
+\textbf{How to run:} \texttt{gcc -O2 -o bb bb.c} then \texttt{./bb}\\
+\textbf{What the viewer sees:} five parts, printed in order:
+(1) the knapsack instance, the root bound 76 and the full tree size 31;
+(2) the backtracking tree, node by node, with infeasible nodes marked;
+(3) the Branch~\&~Bound tree with each node's bound and its pruning decision;
+(4) a table of node counts for random instances with $n=8,10,\dots,20$ items, which also checks that
+all three methods return the same optimum;
+(5) $N$-Queens by backtracking: a step-by-step trace for $n=4$ and a table for $n=4,\dots,8$.\\
+\textbf{What the viewer can change:} the instance arrays \texttt{w0} and \texttt{v0}, the capacity \texttt{W}, the range of
+$n$ and the random seed in the source.
+
+\begin{figure}[h]
+\centering
+\begin{subfigure}{0.48\linewidth}\frameimg{figures/frame1.png}\caption{Part 1: instance and root bound}\end{subfigure}\hfill
+\begin{subfigure}{0.48\linewidth}\frameimg{figures/frame2.png}\caption{Part 2: backtracking tree}\end{subfigure}\\[6pt]
+\begin{subfigure}{0.48\linewidth}\frameimg{figures/frame3.png}\caption{Part 3: Branch~\&~Bound tree}\end{subfigure}\hfill
+\begin{subfigure}{0.48\linewidth}\frameimg{figures/frame4.png}\caption{Part 4: node counts for $n=8$ to $20$}\end{subfigure}
+\caption{Key frames from the C demonstration (terminal output).}
+\label{fig:frames}
+\end{figure}
+
+\subsection*{(b) Animated explainer video}
+\textbf{Tool used:} Python with Matplotlib and FFmpeg (\texttt{bb\_video.py}); the output is an
+84-second video, \texttt{bb\_explainer.mp4} (1280$\times$720, 30 frames per second). The trees and counts are computed by the same
+algorithms as the C program, so the numbers on screen match the report.\\
+\textbf{What the viewer sees:} eight scenes: (1) title; (2) how a state-space tree grows, with $2^n$ leaves;
+(3) backtracking on the knapsack tree, with infeasible nodes turning red and a running node counter;
+(4) the bounding function drawn as a knapsack being filled greedily, giving $ub=76$;
+(5) Branch~\&~Bound on the same tree with bounds shown and pruned nodes turning grey;
+(6) 4-Queens solved by backtracking on a chessboard, with attacked squares pruned;
+(7) bar and line charts comparing the full tree, backtracking and Branch~\&~Bound; (8) a summary.\\
+\textbf{What can be changed:} the \texttt{ITEMS} and \texttt{CAP} values at the top of the script, the colours and the scene
+durations in the \texttt{SCENES} list.\\
+\textbf{How to run:} \texttt{pip install matplotlib numpy} (FFmpeg must also be installed), then
+\texttt{python bb\_video.py}. Use \texttt{--preview} for a fast low-resolution render.
+
+\begin{figure}[h]
+\centering
+\begin{subfigure}{0.48\linewidth}\frameimg{figures/video1.png}\caption{Scene 3: backtracking}\end{subfigure}\hfill
+\begin{subfigure}{0.48\linewidth}\frameimg{figures/video2.png}\caption{Scene 4: bounding function}\end{subfigure}\\[6pt]
+\begin{subfigure}{0.48\linewidth}\frameimg{figures/video3.png}\caption{Scene 5: Branch~\&~Bound}\end{subfigure}\hfill
+\begin{subfigure}{0.48\linewidth}\frameimg{figures/video4.png}\caption{Scene 7: node counts}\end{subfigure}
+\caption{Key frames from the animated explainer video.}
+\label{fig:videoframes}
+\end{figure}
+
+%======================== 7 ANALYSIS ========================
+\section{Analysis}
+
+\subsection*{Time Complexity}
+For $n$ items the tree has $2^{n+1}-1$ nodes (Equation~\eqref{eq:size}). In the worst case neither method can avoid
+visiting almost all of them, so \emph{backtracking takes $O(2^n)$ time} (constant work per node) and
+\emph{Branch~\&~Bound takes $O(n\,2^n)$ time}, because each bound costs $O(n)$. The worst case is real: for $N$-Queens the naive tree has
+$(n^{n+1}-1)/(n-1)$ nodes and backtracking is still exponential. The benefit shows in practice: in Part~4 of the program, for $n=20$
+the full tree has $2{,}097{,}151$ nodes, backtracking generates $1{,}468{,}783$ and Branch~\&~Bound only $203$. For $N$-Queens with $n=8$, backtracking
+visits $2{,}057$ valid partial boards instead of the $19{,}173{,}961$ nodes of the naive tree.
+
+\subsection*{Space Complexity}
+Backtracking needs only the recursion stack, so its space is $O(n)$ (depth at most $n+1$). Best-first Branch~\&~Bound stores a list of live
+nodes, which can grow to $O(2^n)$ in the worst case; a depth-first variant keeps the space at $O(n)$ but may find a good solution later.
+
+\subsection*{Why the Method Works}
+Pruning is safe, which gives correctness. For backtracking, weights are non-negative, so a node with $w>W$ has no feasible completion
+(Equation~\eqref{eq:feas}). For Branch~\&~Bound, Equation~\eqref{eq:valid} says $ub$ is never smaller than the best completion, so when
+$ub\le best$ nothing below the node can improve the answer (Equation~\eqref{eq:prune}). Only subtrees that cannot contain a better solution are removed, so
+the optimum is always found. Expanding the largest bound first tends to find a good solution early, which makes $best$ large and the pruning rule stronger.
+The bound matters: the weaker bound $v+(W-w)\,v_{k+1}/w_{k+1}$ gives $100$ at the root of our example instead of $76$ and prunes less.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}p{2.6cm}p{6.1cm}p{6.1cm}@{}}
+\toprule
+\textbf{Criterion} & \textbf{Backtracking} & \textbf{Branch \& Bound} \\
+\midrule
+Main goal & Find feasible (or all) solutions of a constraint problem & Find the optimal solution of an optimisation problem \\
+Traversal & Depth-first search & Best-first (or breadth-first) using a list of live nodes \\
+Pruning test & A constraint is violated (infeasible node) & Bounding function $\le$ best value so far (and infeasible nodes) \\
+Typical problems & $N$-Queens, Sudoku, subset sum, graph colouring & Knapsack, travelling salesman, job assignment, integer programming \\
+Strength & Simple, uses little memory & Prunes far more nodes when the bound is tight \\
+Limitation & Exponential worst case; no help from the objective & Needs a good bound; bound costs time and the live list needs memory \\
+\bottomrule
+\end{tabular}
+\caption{Comparison of Backtracking and Branch~\&~Bound.}
+\end{table}
+
+%======================== 8 APPLICATIONS ========================
+\section{Applications}
+\begin{enumerate}
+\item \textbf{Constraint puzzles and scheduling.} Backtracking solves $N$-Queens, Sudoku, graph colouring and timetable problems
+by placing one value at a time and undoing it when a rule breaks; it is also how Prolog searches for answers.
+\item \textbf{Route and assignment optimisation.} Branch~\&~Bound with a lower bound on the remaining cost solves small and medium
+travelling-salesman and job-assignment problems exactly, for example in delivery routing and workforce planning.
+\item \textbf{Integer programming solvers.} Solvers for integer linear programs use Branch~\&~Bound and take the bound from a
+relaxed linear program; the idea goes back to Land and Doig~\cite{land1960}. Typical uses are logistics, finance and production planning.
+\end{enumerate}
+
+%======================== 9 CONCLUSION ========================
+\section{Conclusion}
+Backtracking and Branch~\&~Bound both search a state-space tree but prune it in different ways: backtracking cuts a node when it is infeasible,
+and Branch~\&~Bound also cuts it when the bounding function shows that it cannot beat the best solution so far.
+On the knapsack example the optimum 65 (items 1 and 3) was found after generating 9 nodes with Branch~\&~Bound, 23 with backtracking and 31
+for the complete tree, and the C program showed the same gap growing to $203$ versus about 1.5 million nodes at $n=20$.
+What stood out was how much depends on the bound: a tighter bound cuts a node earlier, and cutting early removes a whole subtree.
+A question to explore further is how to design good bounds for problems such as the travelling salesman problem, where no simple greedy relaxation exists.
+
+%======================== DECLARATION ========================
+\section*{Declaration of AI Tool Use}
+\addcontentsline{toc}{section}{Declaration of AI Tool Use}
+\guidance{Required by the course plan. AI-generated content must not exceed 20\%.
+Be specific and honest.}
+\noindent\textbf{Tools used:} Claude\\
+\textbf{What for:} Drafting the initial report and code, corrections and reviewing\\
+\textbf{Approximate share of AI-generated content:} \dots\%\\[6pt]
+I confirm that this report and the animation are my own individual work.\\[14pt]
+Signature: \rule{4cm}{0.4pt} \hfill Date: \rule{3cm}{0.4pt}
+
+%======================== REFERENCES ========================
+\bibliographystyle{ieeetr}
+\bibliography{references}
+
+\end{document}
